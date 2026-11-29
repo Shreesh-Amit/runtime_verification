@@ -1,0 +1,41 @@
+# Like default.toml, but a third critical app ("vision") asks for core 2 and
+# there is a single best-effort workload. Admission control should reject vision.
+
+user_limit = 75.0
+
+[[critical]]
+name = "camera"
+core = 0
+wcet_ms = 6.0
+period_ms = 10.0
+deadline_ms = 10.0
+
+[[critical]]
+name = "control"
+core = 1
+wcet_ms = 28.0
+period_ms = 50.0
+deadline_ms = 40.0
+
+[[critical]]
+name = "vision"            # uses 90 % of its core at full frequency
+core = 2
+wcet_ms = 18.0
+period_ms = 20.0
+deadline_ms = 20.0
+
+[[best_effort]]
+name = "render"
+core = 3
+
+[[property]]
+name = "reacts_to_heat"
+formula = "historically[0:5](T_max > 72) -> (u_be <= 0.75)"
+
+[[property]]
+name = "no_fast_heating"
+formula = "not historically[0:5](dT_max > 1.5)"
+
+[[property]]
+name = "no_over_throttling"
+formula = "historically[0:30](T_max < 65) -> (q_be >= 1.0)"

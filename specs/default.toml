@@ -1,0 +1,49 @@
+# User specification: which workloads to protect, which may be throttled, and
+# the properties to monitor. This file is data: it is validated, never run.
+
+user_limit = 75.0          # x1 (°C): keep every zone below this. Must be below the platform's 80 °C.
+
+# Critical applications: never throttled. Each has a timing contract and its own core.
+[[critical]]
+name = "camera"            # e.g. processes one camera frame every 10 ms
+core = 0
+wcet_ms = 6.0              # worst-case execution time of one job at full frequency
+period_ms = 10.0
+deadline_ms = 10.0
+
+[[critical]]
+name = "control"           # e.g. a control loop running every 50 ms
+core = 1
+wcet_ms = 28.0
+period_ms = 50.0
+deadline_ms = 40.0
+
+# Best-effort workloads: no contract, may be throttled when heat puts a contract at risk.
+[[best_effort]]
+name = "compress"
+core = 2
+
+[[best_effort]]
+name = "render"
+core = 3
+
+# Properties. The framework adds its own guards automatically:
+#   contract_<app>    rt_<app> <= deadline_ms, for every critical app
+#   below_user_limit  T_max <= user_limit
+# The ones below are audits: checked and reported, but they do not drive
+# throttling. Add `guard = true` and a `scale` to make one drive throttling too.
+
+[[property]]
+# If any zone stays above 72 °C for 5 s, best-effort load must have come down.
+name = "reacts_to_heat"
+formula = "historically[0:5](T_max > 72) -> (u_be <= 1.5)"
+
+[[property]]
+# No zone heats up faster than 1.5 °C/s for 5 s in a row.
+name = "no_fast_heating"
+formula = "not historically[0:5](dT_max > 1.5)"
+
+[[property]]
+# If every zone has been below 65 °C for 30 s, best-effort quotas must be fully restored.
+name = "no_over_throttling"
+formula = "historically[0:30](T_max < 65) -> (q_be >= 2.0)"

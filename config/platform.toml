@@ -1,0 +1,30 @@
+# Platform configuration, written by the system administrator.
+# Users cannot change anything in this file.
+
+[chip]
+n_cores = 4
+throttle_limit = 80.0      # T_thr (°C): the platform starts throttling here, as on a Raspberry Pi 4
+
+[thermal_model]
+# The administrator's model of how the board heats up, used for admission
+# control. The simulated board behaves exactly like this model; on real
+# hardware these numbers would be measured.
+heat_gain = 3.33           # a: °C per second per unit of power
+cooling = 0.05             # b: 1/s, how fast a core cools towards ambient (time constant 20 s)
+coupling = 0.05            # kappa: 1/s, how fast heat flows between cores
+idle_power = 0.05          # power of an idle core
+ambient_estimate = 25.0    # °C
+
+[actuator]
+q_min = 0.10               # best-effort workloads always keep at least 10 % of a CPU
+q_max = 1.00               # and get at most one full CPU
+min_interval = 0.5         # s, at most one quota change per cgroup in this time
+
+[controller]
+sample_period = 0.1        # s, nominal time between monitor samples
+tighten_margin = 0.03      # cut quotas below this margin (75 °C limit: above 72.75 °C)
+relax_margin = 0.05        # raise quotas above this margin (75 °C limit: below 71.25 °C)
+cut_fraction = 0.05        # each cut gives a workload 95 % of what it currently uses
+relax_step = 0.03          # each relax step adds 3 % of a CPU
+tighten_hold = 1.0         # s, minimum time between two quota changes
+relax_hold = 2.0           # s, the margin must stay high this long before relaxing

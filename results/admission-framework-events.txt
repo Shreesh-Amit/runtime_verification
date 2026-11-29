@@ -1,0 +1,5 @@
+    2.00 s  [admission] admitted camera: estimated hottest zone 55.0 °C
+    2.00 s  [admission] admitted control: estimated hottest zone 62.5 °C
+    2.00 s  [admission] rejected vision: estimated hottest zone 78.5 °C > user limit 75 °C
+    7.66 s  [violation] no_fast_heating first violated: not historically[0:5](dT_max > 1.5) (robustness -0.05)
+   22.01 s  [state] normal -> throttling (tightest guard: heading_below_limit, T_max 68.3 °C)

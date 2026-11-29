@@ -1,0 +1,6 @@
+   25.37 s  [violation] no_fast_heating first violated: not historically[0:5](dT_max > 1.5) (robustness -0.14)
+   53.54 s  [early warning] T_ahead <= 75.0 predicted to fail (T_ahead 75.1 °C)
+   57.59 s  [violation] below_user_limit first violated: T_max <= 75.0 (robustness -0.01)
+   60.94 s  [violation] reacts_to_heat first violated: historically[0:5](T_max > 72) -> (u_be <= 1.5) (robustness -0.06)
+   61.38 s  [violation] contract_camera first violated: rt_camera <= 10.0 (robustness -2.00)
+   61.38 s  [violation] contract_control first violated: rt_control <= 40.0 (robustness -16.00)

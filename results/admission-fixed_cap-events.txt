@@ -1,0 +1,7 @@
+    0.10 s  [violation] no_over_throttling first violated: historically[0:30](T_max < 65) -> (q_be >= 1.0) (robustness -0.50)
+    7.43 s  [violation] no_fast_heating first violated: not historically[0:5](dT_max > 1.5) (robustness -0.08)
+   30.75 s  [early warning] T_ahead <= 75.0 predicted to fail (T_ahead 75.1 °C)
+   34.32 s  [violation] below_user_limit first violated: T_max <= 75.0 (robustness -0.06)
+   44.27 s  [violation] contract_camera first violated: rt_camera <= 10.0 (robustness -2.00)
+   44.27 s  [violation] contract_control first violated: rt_control <= 40.0 (robustness -16.00)
+   44.27 s  [violation] contract_vision first violated: rt_vision <= 20.0 (robustness -16.00)

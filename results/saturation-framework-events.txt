@@ -1,0 +1,10 @@
+    2.00 s  [admission] admitted camera: estimated hottest zone 50.1 °C
+    2.00 s  [admission] admitted control: estimated hottest zone 57.6 °C
+   15.26 s  [violation] no_fast_heating first violated: not historically[0:5](dT_max > 1.5) (robustness -0.25)
+   21.30 s  [state] normal -> throttling (tightest guard: heading_below_limit, T_max 67.3 °C)
+   24.41 s  [early warning] T_ahead <= 75.0 predicted to fail (T_ahead 75.0 °C)
+   67.11 s  [violation] below_user_limit first violated: T_max <= 75.0 (robustness -0.06)
+   91.49 s  [state] throttling -> saturated (tightest guard: heading_below_limit, T_max 79.0 °C); all best-effort workloads at minimum. Load now: critical 1.14 CPUs, best-effort 0.20 CPUs, unregistered 2.40 CPUs
+   92.72 s  [violation] contract_camera first violated: rt_camera <= 10.0 (robustness -2.00)
+   92.72 s  [violation] contract_control first violated: rt_control <= 40.0 (robustness -16.00)
+  186.92 s  [state] saturated -> throttling (tightest guard: below_user_limit, T_max 72.7 °C)
