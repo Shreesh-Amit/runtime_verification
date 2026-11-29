@@ -4,8 +4,9 @@ RTAMT's offline dense-time evaluator computes robustness over a whole recorded
 trace. Our monitor computes it online, one sample at a time. At every sample
 time the two must agree.
 
-This test needs RTAMT, which only installs on Python <= 3.12:
-    .venv/bin/python -m unittest tests.test_stl_vs_rtamt
+This test needs RTAMT, which only installs on Python <= 3.12. With the venv
+from the README active, on Python 3.12:
+    python -m unittest tests.test_stl_vs_rtamt
 It is skipped when RTAMT is not installed.
 """
 

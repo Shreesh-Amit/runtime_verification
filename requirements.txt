@@ -1,2 +1,3 @@
-numpy
-matplotlib
+numpy==2.5.5
+matplotlib==3.11.2
+rtamt==0.4.10; python_version < "3.13"  # only for the RTAMT reference test; no install on 3.13+
