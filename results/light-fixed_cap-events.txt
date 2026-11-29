@@ -1,1 +1,2 @@
-    0.10 s  [violation] no_over_throttling first violated: historically[0:30](T_max < 65) -> (q_be >= 2.0) (robustness -1.00)
+    0.10 s  [violation] no_over_throttling violated: historically[0:30](T_max < 65) -> (q_be >= 2.0) (robustness -1.00)
+  119.96 s  [violation] no_over_throttling still violated at end of run, after 119.9 s (worst robustness -1.00)

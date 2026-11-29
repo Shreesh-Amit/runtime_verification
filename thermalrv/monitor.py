@@ -19,6 +19,12 @@ robustness was negative at any sample. heading_below_limit is an exception: it
 is a prediction, so a negative value is an *early warning*, not a violation,
 and it is left out of the reported verdicts.
 
+Violations are tracked in *episodes*: an episode starts at the first sample
+with negative robustness and ends at the next sample where the property holds
+again. Every episode is reported, so a property that is violated, recovers and
+is violated again yields two episodes. Its length is measured between those two
+samples, so it is accurate to within one sampling interval.
+
 A guard's *margin* is its robustness divided by its scale. This makes margins
 in °C and in ms comparable: for below_user_limit with a limit of 75 °C,
 T_max = 72 gives a margin of 3 / 75 = 0.04; for contract_camera with a 10 ms
@@ -26,9 +32,21 @@ deadline, rt = 6 ms gives a margin of 4 / 10 = 0.4. The controller looks at
 the smallest margin of all guards.
 """
 
+from dataclasses import dataclass
+
 from . import stl
 
 EARLY_WARNINGS = {"heading_below_limit"}  # predictions: drive throttling, not reported as violations
+
+
+@dataclass
+class Episode:
+    """A violation episode that started or ended at the current sample."""
+    prop: "Property"
+    kind: str           # "started" or "ended"
+    start: float        # time of the episode's first violating sample
+    duration: float     # s from start to the end (0 when it has just started)
+    worst: float        # lowest robustness during the episode so far
 
 
 class Property:
@@ -43,15 +61,30 @@ class Property:
         self.worst = stl.INF         # lowest robustness seen so far
         self.violating_samples = 0
         self.first_violation = None  # time of the first violation, if any
+        self.episodes = 0            # violation episodes so far, including an open one
+        self.episode_start = None    # start of the current episode, None if the property holds
+        self.episode_worst = None    # lowest robustness in the current episode
 
     def check(self, t, signals):
+        """Update the robustness at time t. Returns an Episode if one started or
+        ended at this sample, otherwise None."""
         self.robustness = self.node.update(t, signals)
         self.worst = min(self.worst, self.robustness)
         if self.robustness < 0:
             self.violating_samples += 1
             if self.first_violation is None:
                 self.first_violation = t
-        return self.robustness
+            if self.episode_start is None:
+                self.episodes += 1
+                self.episode_start, self.episode_worst = t, self.robustness
+                return Episode(self, "started", t, 0.0, self.robustness)
+            self.episode_worst = min(self.episode_worst, self.robustness)
+            return None
+        if self.episode_start is not None:
+            ended = Episode(self, "ended", self.episode_start, t - self.episode_start, self.episode_worst)
+            self.episode_start = self.episode_worst = None
+            return ended
+        return None
 
     @property
     def margin(self):
@@ -87,13 +120,23 @@ class Monitor:
         self.properties.pop(name, None)
 
     def check(self, t, signals):
-        """Check every property at time t. Returns the newly violated ones."""
-        newly_violated = []
+        """Check every property at time t. Returns the violation episodes that
+        started or ended at this sample."""
+        changes = []
         for prop in self.properties.values():
-            already = prop.violating_samples > 0
-            if prop.check(t, signals) < 0 and not already:
-                newly_violated.append(prop)
-        return newly_violated
+            change = prop.check(t, signals)
+            if change is not None:
+                changes.append(change)
+        return changes
+
+    def open_episodes(self, t):
+        """Episodes still running at time t, e.g. at the end of a run."""
+        return [Episode(p, "open", p.episode_start, t - p.episode_start, p.episode_worst)
+                for p in self.properties.values() if p.episode_start is not None]
+
+    def stored_samples(self):
+        """Past samples held by all properties' temporal windows (the monitor's memory)."""
+        return sum(stl.stored_samples(prop.node) for prop in self.properties.values())
 
     def verdicts(self):
         """Verdict of every property except the early warnings."""

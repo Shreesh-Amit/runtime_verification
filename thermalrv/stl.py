@@ -149,6 +149,17 @@ class Temporal:
         return f"{self.op}[{self.lo:g}:{self.hi:g}]({self.child})"
 
 
+def stored_samples(node):
+    """How many (time, value) pairs the formula's temporal operators hold now.
+
+    This is the monitor's memory: it grows with each window's length divided by
+    the sampling period, and with the number of temporal operators.
+    """
+    own = len(node.history) if isinstance(node, Temporal) else 0
+    children = [getattr(node, name) for name in ("child", "left", "right") if hasattr(node, name)]
+    return own + sum(stored_samples(child) for child in children)
+
+
 # --- Parser -------------------------------------------------------------------
 
 TOKEN = re.compile(

@@ -51,7 +51,7 @@ Each registered workload runs in its own *cgroup* (control group). A cgroup is a
 By default, the Linux scheduler moves processes between cores. The framework therefore pins workloads with `cpuset.cpus`:
 
 - each critical application gets its own dedicated core, so it does not share a core with heavy work and keeps its cached data;
-- best-effort workloads are pinned as a group to the remaining cores, where the scheduler can still move them around.
+- each best-effort workload is pinned to its own core among the remaining ones, so its CPU usage and its heat can be attributed to that core exactly.
 
 The framework controls **only registered workloads**. Everything else, such as system services, kernel threads and other users' processes, is *unregistered*. It is never touched and stays where Linux places it. Unregistered processes still produce heat, however, so the framework measures their load and takes it into account (see admission control below), but it has no way to reduce that load.
 
@@ -163,7 +163,7 @@ The scenarios are:
 - **Admission control:** a critical application that would overheat the chip on its own is rejected.
 - **Saturation:** the unregistered background load grows until throttling best-effort workloads is no longer enough. The framework should enter the saturated state and report the violations with their cause.
 
-The metrics are deadline misses per critical application, best-effort work completed, time spent under platform throttling, peak temperature, and the property verdicts. The main figure shows three panels on a shared time axis: (a) best-effort demand against its allocated quota, to show the limit following the workload pattern; (b) temperature with the user limit and $T_{thr}$; (c) critical response times against their deadlines.
+The metrics are deadline misses per critical application, best-effort work completed, time spent under platform throttling, peak temperature, and the property verdicts. The framework's own cost is also reported: its CPU time per sample (mean, 99th percentile and maximum), its share of one CPU, how that time splits between reading, checking, deciding and acting, and the number of past samples its STL windows hold. The main figure shows three panels on a shared time axis: (a) best-effort demand against its allocated quota, to show the limit following the workload pattern; (b) temperature with the user limit and $T_{thr}$; (c) critical response times against their deadlines.
 
 ## Limitations and future work
 
@@ -172,6 +172,7 @@ The results are only as accurate as the thermal model, which is linear and uses 
 Future work includes:
 
 - deployment on real hardware such as a Raspberry Pi, with real cgroups;
+- allowing several best-effort workloads to share a core, with the core split between them as the Linux scheduler does, or letting them run on any of the remaining cores; the latter gives up exact per-core attribution of usage and heat;
 - chips with a separate clock per core cluster, where the framework could first *move* best-effort workloads away from the critical applications' cluster and throttle them only if that is not enough;
 - better heat attribution, either by learning each workload's heat per unit of CPU from past temperature data or by using hardware energy counters such as Intel RAPL.
 

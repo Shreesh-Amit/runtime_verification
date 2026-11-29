@@ -84,6 +84,8 @@ def run(scenario, setup, platform, sim_root, seed=1):
             sim.apply_cgroup_limits()
             next_sample += period + rng.uniform(0, MAX_JITTER)
 
+    if framework.trace:
+        framework.finish(framework.trace[-1]["t"])
     return RunResult(scenario, setup, sim, framework, admitted)
 
 
@@ -101,4 +103,37 @@ def summarise(result):
     for app in sim.critical:
         if app.name in result.admitted:
             summary["misses"][app.name] = (app.misses, app.releases)
+    summary["overhead"] = overhead(fw)
     return summary
+
+
+def percentile(values, p):
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, round(p / 100 * (len(ordered) - 1)))]
+
+
+def overhead(framework):
+    """What the framework itself cost, from its per-sample measurements.
+
+    cpu_share is the framework's CPU time divided by the time it ran for, in
+    percent of one CPU: what it would use on a real board sampling at the
+    same rate. Only the framework's own work is counted; the simulator's
+    (playing the kernel) is not.
+    """
+    rows = framework.overhead
+    cpu = [row["cpu_us"] for row in rows]
+    wall = [row["wall_us"] for row in rows]
+    span_s = rows[-1]["t"] - rows[0]["t"]
+    phases = {phase: sum(row[f"{phase}_us"] for row in rows) / len(rows)
+              for phase in ("read", "check", "decide", "act")}
+    return {
+        "samples": len(rows),
+        "cpu_share": 100 * sum(cpu) / (span_s * 1e6),
+        "cpu_mean_us": sum(cpu) / len(cpu),
+        "cpu_p99_us": percentile(cpu, 99),
+        "cpu_max_us": max(cpu),
+        "wall_p99_us": percentile(wall, 99),
+        "wall_max_us": max(wall),
+        "phase_mean_us": phases,
+        "peak_stored_samples": max(row["stored_samples"] for row in rows),
+    }

@@ -9,6 +9,7 @@ Output, in results/:
     <scenario>.png                   the three setups side by side
     <scenario>-<setup>-events.txt    what the framework logged (admissions, state changes, violations)
     <scenario>-<setup>-trace.csv     every monitor sample: signals, robustness, controller state
+    <scenario>-<setup>-overhead.csv  every monitor sample: CPU time of each framework step
 """
 
 import argparse
@@ -46,6 +47,40 @@ def summary_table(rows):
     return "\n".join(lines)
 
 
+OVERHEAD_NOTE = """\
+Cost of the framework itself, per monitor sample (nominally every 100 ms). Only the
+framework setup is shown: it runs the whole loop. The baselines run steps 1 and 2 only.
+
+- **CPU per sample**: thread CPU time of read + check + decide + act. Time the OS
+  spends on other processes is not counted. **Wall** is elapsed time for the same steps.
+- **CPU share**: total CPU time / time monitored, in % of one CPU.
+- **Stored samples**: past (time, value) pairs held by the STL windows: the monitor's memory.
+- Measured on the machine that ran the simulation, in Python, with the files on an
+  ordinary filesystem. The simulator's own work (playing the kernel) and the recording
+  of traces and logs are excluded. A slower board (e.g. a Raspberry Pi) will cost more,
+  and some real thermal sensors are slow to read, so treat these as indicative."""
+
+
+def overhead_table(rows):
+    lines = [
+        "| Scenario | Samples | CPU share (% of 1 CPU) | CPU per sample: mean / p99 / max (µs) "
+        "| Wall p99 / max (µs) | Mean µs: read / check / decide / act | Peak stored samples |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for scenario, setup, s in rows:
+        if setup != "framework":
+            continue
+        o = s["overhead"]
+        p = o["phase_mean_us"]
+        lines.append(
+            f"| {scenario} | {o['samples']} | {o['cpu_share']:.3f} | "
+            f"{o['cpu_mean_us']:.0f} / {o['cpu_p99_us']:.0f} / {o['cpu_max_us']:.0f} | "
+            f"{o['wall_p99_us']:.0f} / {o['wall_max_us']:.0f} | "
+            f"{p['read']:.0f} / {p['check']:.0f} / {p['decide']:.0f} / {p['act']:.0f} | "
+            f"{o['peak_stored_samples']} |")
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scenario", action="append", help="scenario name (repeatable); default: all")
@@ -71,14 +106,18 @@ def main():
             stem = args.out / f"{scenario.name}-{setup}"
             Path(f"{stem}-events.txt").write_text("\n".join(result.framework.log.lines()) + "\n")
             write_trace(f"{stem}-trace.csv", result.framework.trace)
+            write_trace(f"{stem}-overhead.csv", result.framework.overhead)
 
         user_limit = load_user_spec(scenario.spec_file, platform).user_limit
         plots.scenario_figure(results, platform, user_limit, args.out / f"{scenario.name}.png")
 
     table = summary_table(rows)
-    (args.out / "summary.md").write_text("# Results\n\n" + table + "\n")
+    text = "# Results\n\n" + table + "\n"
+    if any(setup == "framework" for _, setup, _ in rows):
+        text += "\n## Framework overhead\n\n" + OVERHEAD_NOTE + "\n\n" + overhead_table(rows) + "\n"
+    (args.out / "summary.md").write_text(text)
     print()
-    print(table)
+    print(text)
 
 
 if __name__ == "__main__":

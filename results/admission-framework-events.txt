@@ -1,5 +1,8 @@
     2.00 s  [admission] admitted camera: estimated hottest zone 55.0 °C
     2.00 s  [admission] admitted control: estimated hottest zone 62.5 °C
     2.00 s  [admission] rejected vision: estimated hottest zone 78.5 °C > user limit 75 °C
-    7.66 s  [violation] no_fast_heating first violated: not historically[0:5](dT_max > 1.5) (robustness -0.05)
+    7.66 s  [violation] no_fast_heating violated: not historically[0:5](dT_max > 1.5) (robustness -0.05)
+    7.90 s  [recovered] no_fast_heating holds again after 0.2 s (worst robustness -0.05)
+   15.15 s  [violation] no_fast_heating violated (episode 2): not historically[0:5](dT_max > 1.5) (robustness -0.01)
+   21.66 s  [recovered] no_fast_heating holds again after 6.5 s (worst robustness -1.23)
    22.01 s  [state] normal -> throttling (tightest guard: heading_below_limit, T_max 68.3 °C)

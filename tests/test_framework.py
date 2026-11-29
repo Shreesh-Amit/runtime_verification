@@ -12,6 +12,7 @@ from thermalrv.actuator import Actuator
 from thermalrv.admission import steady_state
 from thermalrv.controller import NORMAL, SATURATED, THROTTLING, Controller
 from thermalrv.framework import EventLog
+from thermalrv.monitor import Property
 from thermalrv.spec import ActuatorConfig, load_platform, load_user_spec
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,9 +48,37 @@ class StlTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(stl.SpecError):
                 stl.parse(text, {"T_max"})
 
+    def test_stored_samples_bounded_by_window(self):
+        # A 1 s window sampled every 0.1 s keeps about 11 pairs, however long it runs.
+        f = stl.parse("historically[0:1](T > 70) and T < 90", {"T"})
+        for k in range(100):
+            f.update(k * 0.1, {"T": 75})
+        self.assertLessEqual(stl.stored_samples(f), 12)
+        self.assertGreaterEqual(stl.stored_samples(f), 10)
+
     def test_rejects_deep_nesting(self):
         with self.assertRaises(stl.SpecError):
             stl.parse("not " * 20 + "T_max < 75", {"T_max"})
+
+
+class EpisodeTests(unittest.TestCase):
+    def test_every_violation_episode_is_reported(self):
+        prop = Property("hot", "T <= 75", {"T"})
+        temps = [(0.0, 74), (0.1, 75.2), (0.2, 75.4), (0.3, 74.5), (2.0, 75.3), (2.1, 76.0)]
+        changes = [(t, prop.check(t, {"T": temp})) for t, temp in temps]
+        reported = [(t, c.kind) for t, c in changes if c is not None]
+        self.assertEqual(reported, [(0.1, "started"), (0.3, "ended"), (2.0, "started")])
+
+        ended = changes[3][1]
+        self.assertAlmostEqual(ended.start, 0.1)
+        self.assertAlmostEqual(ended.duration, 0.2)
+        self.assertAlmostEqual(ended.worst, -0.4)
+        self.assertEqual(prop.episodes, 2)
+        self.assertEqual(prop.violating_samples, 4)
+
+        # The second episode is still open: it is reported at the end of the run.
+        self.assertAlmostEqual(prop.episode_start, 2.0)
+        self.assertAlmostEqual(prop.episode_worst, -1.0)
 
 
 class ControllerTests(unittest.TestCase):

@@ -10,7 +10,18 @@ Every sample (nominally every 100 ms, later when the OS delays it) does:
 With act=False the framework only observes (steps 1 and 2). That is how the
 baseline setups are measured: the same properties are checked, but nothing is
 done about them.
+
+Overhead: every sample records the CPU time each step took (thread CPU time, so
+time the OS spends running other processes is not counted) and the wall-clock
+time of the whole sample. Recording the trace row is left out: it exists for
+the evaluation. Logging violations counts as part of the check step.
+
+Every violation episode is logged: when it starts, when the property holds
+again (with how long it lasted and its worst robustness), and, at the end of
+the run, any episode still open. The robustness at every sample is in the trace.
 """
+
+import time
 
 from . import admission
 from .actuator import Actuator
@@ -44,7 +55,8 @@ class Framework:
         self.controller = Controller(platform.controller, platform.actuator.q_min, platform.actuator.q_max)
         self.actuator = Actuator(layout, best_effort, critical, platform.actuator, self.log)
 
-        self.trace = []  # one row per sample, for plots and analysis
+        self.trace = []     # one row per sample, for plots and analysis
+        self.overhead = []  # one row per sample: cost of each step (see the module docstring)
         self.background_samples = []
 
     def admit(self, t):
@@ -59,37 +71,80 @@ class Framework:
 
     def tick(self, t):
         """One sample at time t (the real time the sample was taken)."""
+        cpu = time.thread_time_ns
+        wall_start, start = time.perf_counter_ns(), cpu()
+
         # 1. Read.
         signals, usage, quotas = self.reader.read(t)
         self.background_samples.append(signals["u_bg"])
+        after_read = cpu()
 
         # 2. Check.
-        for prop in self.monitor.check(t, signals):
-            if prop.name in EARLY_WARNINGS:
-                self.log.add(t, "early warning", f"{prop.formula} predicted to fail "
-                                                 f"(T_ahead {signals['T_ahead']:.1f} °C)")
-            else:
-                self.log.add(t, "violation", f"{prop.name} first violated: {prop.formula} "
-                                             f"(robustness {prop.robustness:.2f})")
+        for episode in self.monitor.check(t, signals):
+            self._log_episode(t, episode, signals)
         guard, margin = self.monitor.smallest_margin()
+        after_check = cpu()
 
         # 3 and 4. Decide and act.
         state = None
+        after_decide = after_act = after_check
         if self.act:
             old_state = self.controller.state
             new_quotas = self.controller.decide(t, margin, usage, quotas)
+            after_decide = cpu()
             for name, cpus in new_quotas.items():
                 if abs(cpus - quotas[name]) > 1e-9:
                     self.actuator.set_quota(t, name, cpus)
+            after_act = cpu()
             state = self.controller.state
             if state != old_state:
                 self._log_state_change(t, old_state, state, guard, signals)
+        wall_us = (time.perf_counter_ns() - wall_start) / 1000
+
+        self.overhead.append({
+            "t": t,
+            "read_us": (after_read - start) / 1000,
+            "check_us": (after_check - after_read) / 1000,
+            "decide_us": (after_decide - after_check) / 1000,
+            "act_us": (after_act - after_decide) / 1000,
+            "cpu_us": (after_act - start) / 1000,
+            "wall_us": wall_us,
+            "stored_samples": self.monitor.stored_samples(),
+        })
 
         row = {"t": t, "state": state, "margin": margin, "tightest_guard": guard.name}
         row.update(signals)
         for name, prop in self.monitor.properties.items():
             row[f"rob_{name}"] = prop.robustness
         self.trace.append(row)
+
+    def finish(self, t):
+        """End of the run: log the violation episodes that are still open."""
+        for episode in self.monitor.open_episodes(t):
+            self._log_episode(t, episode, None)
+
+    def _log_episode(self, t, episode, signals):
+        prop = episode.prop
+        lasted = f"after {episode.duration:.1f} s (worst robustness {episode.worst:.2f})"
+        if prop.name in EARLY_WARNINGS:
+            kind = "early warning"
+            if episode.kind == "started":
+                text = f"{prop.formula} predicted to fail (T_ahead {signals['T_ahead']:.1f} °C)"
+            elif episode.kind == "ended":
+                text = f"{prop.formula} no longer predicted to fail {lasted}"
+            else:
+                text = f"{prop.formula} still predicted to fail at end of run, {lasted}"
+        elif episode.kind == "started":
+            kind = "violation"
+            n = f" (episode {prop.episodes})" if prop.episodes > 1 else ""
+            text = f"{prop.name} violated{n}: {prop.formula} (robustness {prop.robustness:.2f})"
+        elif episode.kind == "ended":
+            kind = "recovered"
+            text = f"{prop.name} holds again {lasted}"
+        else:
+            kind = "violation"
+            text = f"{prop.name} still violated at end of run, {lasted}"
+        self.log.add(t, kind, text)
 
     def _log_state_change(self, t, old, new, guard, signals):
         text = f"{old} -> {new} (tightest guard: {guard.name}, T_max {signals['T_max']:.1f} °C)"
