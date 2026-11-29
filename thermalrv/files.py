@@ -14,7 +14,11 @@ real Linux machine:
         CPU time the group has used so far: "usage_usec <microseconds>".
     <root>/run/rtguard/<app>/response_times
         One response time in milliseconds per line, appended by a critical
-        application each time it finishes a job.
+        application each time it finishes a job. Unlike the files above, this
+        is not a kernel interface: the kernel does not know an application's
+        jobs or deadlines, so each critical application must measure and
+        write its own response times. The file is a convention of this
+        framework.
 
 On real Linux the root is "/". In the simulator it is a folder such as
 "sim_root/heavy_phased-framework", so the same framework code works in both cases.
