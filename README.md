@@ -13,8 +13,12 @@ python run.py --scenario heavy_phased            # one scenario
 python -m unittest discover tests                # tests
 ```
 
-Results go to `results/`: `summary.md`, one figure per scenario, and per run
-an event log and a CSV trace of every monitor sample.
+Each run writes to a new folder, `results/<date>_<time>/`, so earlier runs are
+kept, and `results/latest` points to the newest one. A folder holds
+`summary.md`, one figure per scenario, and per scenario and setup an event log,
+a CSV trace of every monitor sample and a CSV of the framework's overhead. It
+also holds `run.json` (command, seed, git commit) and `config/`, copies of the
+settings and specs the run used. Use `--out <folder>` to choose the folder.
 
 The test that checks the STL monitor against RTAMT needs RTAMT, which only
 installs on Python 3.12 or older:
